@@ -47,68 +47,71 @@ using std::chrono_literals::operator""s;
 
 namespace twist_mux
 {
-// Forwarding declarations:
-class TwistMuxDiagnostics;
-struct TwistMuxDiagnosticsStatus;
-class VelocityTopicHandle;
-class VelocityUnstampedTopicHandle;
-class LockTopicHandle;
-
-/**
- * @brief The TwistMux class implements a top-level twist multiplexer module
- * that priorize different velocity command topic inputs according to locks.
- */
-class TwistMux : public rclcpp::Node
-{
-public:
-  template<typename T>
-  using handle_container = std::list<T>;
-
-  using velocity_topic_container = handle_container<VelocityUnstampedTopicHandle>;
-  using lock_topic_container = handle_container<LockTopicHandle>;
-
-  TwistMux();
-  ~TwistMux() = default;
-
-  void init();
-
-  //bool hasPriority(const VelocityTopicHandle & twist);
-  bool hasPriority(const std::string twist);
-
-  void publishTwist(const geometry_msgs::msg::TwistStamped::ConstSharedPtr & msg);
-
-  void updateDiagnostics();
-
-protected:
-  typedef TwistMuxDiagnostics diagnostics_type;
-  typedef TwistMuxDiagnosticsStatus status_type;
-
-  rclcpp::TimerBase::SharedPtr diagnostics_timer_;
-
-  static constexpr std::chrono::duration<int64_t> DIAGNOSTICS_PERIOD = 1s;
+  // Forwarding declarations:
+  class TwistMuxDiagnostics;
+  struct TwistMuxDiagnosticsStatus;
+  class VelocityTopicHandleBase;
+  class VelocityTopicHandle;
+  class VelocityUnstampedTopicHandle;
+  class LockTopicHandle;
 
   /**
-   * @brief velocity_hs_ Velocity topics' handles.
-   * Note that if we use a vector, as a consequence of the re-allocation and
-   * the fact that we have a subscriber inside with a pointer to 'this', we
-   * must reserve the number of handles initially.
+   * @brief The TwistMux class implements a top-level twist multiplexer module
+   * that priorize different velocity command topic inputs according to locks.
    */
-  std::shared_ptr<velocity_topic_container> velocity_hs_;
-  std::shared_ptr<lock_topic_container> lock_hs_;
+  class TwistMux : public rclcpp::Node
+  {
+  public:
+    template <typename T>
+    using handle_container = std::list<T>;
 
-  rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_pub_;
+    using velocity_topic_container = std::list<std::shared_ptr<VelocityTopicHandleBase>>;
+    using lock_topic_container = handle_container<LockTopicHandle>;
 
-  geometry_msgs::msg::TwistStamped last_cmd_;
+    TwistMux();
+    ~TwistMux() = default;
 
-  template<typename T>
-  void getTopicHandles(const std::string & param_name, handle_container<T> & topic_hs);
+    void init();
 
-  int getLockPriority();
+    // bool hasPriority(const VelocityTopicHandle & twist);
+    bool hasPriority(const std::string twist);
 
-  std::shared_ptr<diagnostics_type> diagnostics_;
-  std::shared_ptr<status_type> status_;
-};
+    void publishTwist(const geometry_msgs::msg::TwistStamped::ConstSharedPtr &msg);
 
-}  // namespace twist_mux
+    void updateDiagnostics();
 
-#endif  // TWIST_MUX__TWIST_MUX_HPP_
+  protected:
+    typedef TwistMuxDiagnostics diagnostics_type;
+    typedef TwistMuxDiagnosticsStatus status_type;
+
+    rclcpp::TimerBase::SharedPtr diagnostics_timer_;
+
+    static constexpr std::chrono::duration<int64_t> DIAGNOSTICS_PERIOD = 1s;
+
+    /**
+     * @brief velocity_hs_ Velocity topics' handles.
+     * Note that if we use a vector, as a consequence of the re-allocation and
+     * the fact that we have a subscriber inside with a pointer to 'this', we
+     * must reserve the number of handles initially.
+     */
+    std::shared_ptr<velocity_topic_container> velocity_hs_;
+    std::shared_ptr<lock_topic_container> lock_hs_;
+
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_pub_;
+
+    geometry_msgs::msg::TwistStamped last_cmd_;
+
+    void getVelocityTopicHandles(const std::string &param_name, velocity_topic_container &topic_hs);
+
+    template <typename T>
+    void getTopicHandles(const std::string &param_name, handle_container<T> &topic_hs);
+
+    int getLockPriority();
+
+    std::shared_ptr<diagnostics_type> diagnostics_;
+    std::shared_ptr<status_type> status_;
+  };
+
+} // namespace twist_mux
+
+#endif // TWIST_MUX__TWIST_MUX_HPP_

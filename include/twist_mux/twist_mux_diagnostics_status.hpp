@@ -44,34 +44,34 @@
 
 namespace twist_mux
 {
-struct TwistMuxDiagnosticsStatus
-{
-  typedef std::shared_ptr<TwistMuxDiagnosticsStatus> Ptr;
-  typedef std::shared_ptr<const TwistMuxDiagnosticsStatus> ConstPtr;
-
-  double reading_age;
-  rclcpp::Time last_loop_update;
-  double main_loop_time;
-
-  LockTopicHandle::priority_type priority;
-
-  std::shared_ptr<TwistMux::velocity_topic_container> velocity_hs;
-  std::shared_ptr<TwistMux::lock_topic_container> lock_hs;
-
-  TwistMuxDiagnosticsStatus()
-  : reading_age(0),
-    last_loop_update(rclcpp::Clock().now()),
-    main_loop_time(0),
-    priority(0)
+  struct TwistMuxDiagnosticsStatus
   {
-    velocity_hs = std::make_shared<TwistMux::velocity_topic_container>();
-    lock_hs = std::make_shared<TwistMux::lock_topic_container>();
-  }
-};
+    typedef std::shared_ptr<TwistMuxDiagnosticsStatus> Ptr;
+    typedef std::shared_ptr<const TwistMuxDiagnosticsStatus> ConstPtr;
 
-typedef TwistMuxDiagnosticsStatus::Ptr TwistMuxDiagnosticsStatusPtr;
-typedef TwistMuxDiagnosticsStatus::ConstPtr TwistMuxDiagnosticsStatusConstPtr;
+    double reading_age;
+    rclcpp::Time last_loop_update;
+    double main_loop_time;
 
-}  // namespace twist_mux
+    LockTopicHandle::priority_type priority;
 
-#endif  // TWIST_MUX__TWIST_MUX_DIAGNOSTICS_STATUS_HPP_
+    std::shared_ptr<TwistMux::velocity_topic_container> velocity_hs;
+    std::shared_ptr<TwistMux::lock_topic_container> lock_hs;
+
+    TwistMuxDiagnosticsStatus()
+        : reading_age(0),
+          last_loop_update(rclcpp::Clock().now()),
+          main_loop_time(0),
+          priority(0)
+    {
+      velocity_hs = std::make_shared<TwistMux::velocity_topic_container>();
+      lock_hs = std::make_shared<TwistMux::lock_topic_container>();
+    }
+  };
+
+  typedef TwistMuxDiagnosticsStatus::Ptr TwistMuxDiagnosticsStatusPtr;
+  typedef TwistMuxDiagnosticsStatus::ConstPtr TwistMuxDiagnosticsStatusConstPtr;
+
+} // namespace twist_mux
+
+#endif // TWIST_MUX__TWIST_MUX_DIAGNOSTICS_STATUS_HPP_

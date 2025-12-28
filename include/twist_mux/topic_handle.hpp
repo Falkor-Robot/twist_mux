@@ -39,6 +39,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/bool.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
+#include <geometry_msgs/msg/twist.hpp>
 
 #include <twist_mux/utils.hpp>
 #include <twist_mux/twist_mux.hpp>
@@ -49,247 +50,292 @@
 
 namespace twist_mux
 {
-template<typename T,typename K>
-class TopicHandle_
-{
-public:
-  // Not copy constructible
-  TopicHandle_(TopicHandle_ &) = delete;
-  TopicHandle_(const TopicHandle_ &) = delete;
-
-  // Not copy assignable
-  TopicHandle_ & operator=(TopicHandle_ &) = delete;
-  TopicHandle_ & operator=(const TopicHandle_ &) = delete;
-
-  typedef int priority_type;
-
-  /**
-   * @brief TopicHandle_
-   * @param nh Node handle
-   * @param name Name identifier
-   * @param topic Topic name
-   * @param timeout Timeout to consider that the messages are old; note
-   * that initially the message stamp is set to 0.0, so the message has
-   * expired
-   * @param priority Priority of the topic
-   */
-  TopicHandle_(
-    const std::string & name, const std::string & topic, const rclcpp::Duration & timeout,
-    priority_type priority, TwistMux * mux)
-  : name_(name),
-    topic_(topic),
-    timeout_(timeout),
-    priority_(clamp(priority, priority_type(0), priority_type(255))),
-    mux_(mux),
-    stamp_(0)
+  template <typename T, typename K>
+  class TopicHandle_
   {
-    RCLCPP_INFO(
-      mux_->get_logger(),
-      "Topic handler '%s' subscribed to topic '%s': timeout = %s , priority = %d.",
-      name_.c_str(), topic_.c_str(),
-      ((timeout_.seconds() > 0) ? std::to_string(timeout_.seconds()) + "s" : "None").c_str(),
-      static_cast<int>(priority_));
-  }
+  public:
+    // Not copy constructible
+    TopicHandle_(TopicHandle_ &) = delete;
+    TopicHandle_(const TopicHandle_ &) = delete;
 
-  virtual ~TopicHandle_() = default;
+    // Not copy assignable
+    TopicHandle_ &operator=(TopicHandle_ &) = delete;
+    TopicHandle_ &operator=(const TopicHandle_ &) = delete;
 
-  /**
-   * @brief hasExpired
-   * @return true if the message has expired; false otherwise.
-   *         If the timeout is set to 0.0, this function always returns
-   *         false
-   */
-  bool hasExpired() const
-  {
-    return (timeout_.seconds() > 0.0) && (
-      (mux_->now().seconds() - stamp_.seconds()) > timeout_.seconds());
-  }
+    typedef int priority_type;
 
-  const std::string & getName() const
-  {
-    return name_;
-  }
-
-  const std::string & getTopic() const
-  {
-    return topic_;
-  }
-
-  const rclcpp::Duration & getTimeout() const
-  {
-    return timeout_;
-  }
-
-  /**
-   * @brief getPriority Priority getter
-   * @return Priority
-   */
-  const priority_type & getPriority() const
-  {
-    return priority_;
-  }
-
-  const T & getStamp() const
-  {
-    return stamp_;
-  }
-
-  const T & getMessage() const
-  {
-    return msg_;
-  }
-
-protected:
-  std::string name_;
-  std::string topic_;
-  typename rclcpp::Subscription<K>::SharedPtr subscriber_;
-  rclcpp::Duration timeout_;
-  priority_type priority_;
-
-protected:
-  TwistMux * mux_;
-
-  rclcpp::Time stamp_;
-  T msg_;
-};
-
-class VelocityTopicHandle : public TopicHandle_<geometry_msgs::msg::TwistStamped,geometry_msgs::msg::TwistStamped>
-{
-private:
-  typedef TopicHandle_<geometry_msgs::msg::TwistStamped,geometry_msgs::msg::TwistStamped> base_type;
-
-  // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
-  // rmw_qos_profile_t twist_qos_profile = rmw_qos_profile_sensor_data;
-
-public:
-  typedef typename base_type::priority_type priority_type;
-
-  VelocityTopicHandle(
-    const std::string & name, const std::string & topic, const rclcpp::Duration & timeout,
-    priority_type priority, TwistMux * mux)
-  : base_type(name, topic, timeout, priority, mux)
-  {
-    
-    subscriber_ = mux_->create_subscription<geometry_msgs::msg::TwistStamped>(
-      topic_, rclcpp::SystemDefaultsQoS(),
-      std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
-    
-    // subscriber_ = nh_.create_subscription<geometry_msgs::msg::Twist>(
-    //    topic_, twist_qos_profile,
-    //  std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
-  }
-
-  bool isMasked(priority_type lock_priority) const
-  {
-    // std::cout << hasExpired() << " / " << (getPriority() < lock_priority) << std::endl;
-    return hasExpired() || (getPriority() < lock_priority);
-  }
-
-  void callback(const geometry_msgs::msg::TwistStamped::ConstSharedPtr msg)
-  {
-    //stamp_ = mux_->now();
-    stamp_ = msg->header.stamp;
-    msg_ = *msg;
-
-    // Check if this twist has priority.
-    // Note that we have to check all the locks because they might time out
-    // and since we have several topics we must look for the highest one in
-    // all the topic list; so far there's no O(1) solution.
-    if (mux_->hasPriority(this->getName()/**this*/)) {
-      mux_->publishTwist(msg);
+    /**
+     * @brief TopicHandle_
+     * @param nh Node handle
+     * @param name Name identifier
+     * @param topic Topic name
+     * @param timeout Timeout to consider that the messages are old; note
+     * that initially the message stamp is set to 0.0, so the message has
+     * expired
+     * @param priority Priority of the topic
+     */
+    TopicHandle_(
+        const std::string &name, const std::string &topic, const rclcpp::Duration &timeout,
+        priority_type priority, TwistMux *mux)
+        : name_(name),
+          topic_(topic),
+          timeout_(timeout),
+          priority_(clamp(priority, priority_type(0), priority_type(255))),
+          mux_(mux),
+          stamp_(0)
+    {
+      RCLCPP_INFO(
+          mux_->get_logger(),
+          "Topic handler '%s' subscribed to topic '%s': timeout = %s , priority = %d.",
+          name_.c_str(), topic_.c_str(),
+          ((timeout_.seconds() > 0) ? std::to_string(timeout_.seconds()) + "s" : "None").c_str(),
+          static_cast<int>(priority_));
     }
-  }
-};
 
-class VelocityUnstampedTopicHandle : public TopicHandle_<geometry_msgs::msg::TwistStamped,geometry_msgs::msg::Twist>
-{
-private:
-  typedef TopicHandle_<geometry_msgs::msg::TwistStamped,geometry_msgs::msg::Twist> base_type;
+    virtual ~TopicHandle_() = default;
 
-  // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
-  // rmw_qos_profile_t twist_qos_profile = rmw_qos_profile_sensor_data;
-
-public:
-  typedef typename base_type::priority_type priority_type;
-
-  VelocityUnstampedTopicHandle(
-    const std::string & name, const std::string & topic, const rclcpp::Duration & timeout,
-    priority_type priority, TwistMux * mux)
-  : base_type(name, topic, timeout, priority, mux)
-  {
-    
-    subscriber_ = mux_->create_subscription<geometry_msgs::msg::Twist>(
-      topic_, rclcpp::SystemDefaultsQoS(),
-      std::bind(&VelocityUnstampedTopicHandle::callback, this, std::placeholders::_1));
-    
-    // subscriber_ = nh_.create_subscription<geometry_msgs::msg::Twist>(
-    //    topic_, twist_qos_profile,
-    //  std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
-  }
-
-  bool isMasked(priority_type lock_priority) const
-  {
-    // std::cout << hasExpired() << " / " << (getPriority() < lock_priority) << std::endl;
-    return hasExpired() || (getPriority() < lock_priority);
-  }
-
-  void callback(const geometry_msgs::msg::Twist::ConstSharedPtr msg)
-  {
-    stamp_ = mux_->now();
-    //stamp_ = msg->header.stamp;
-    msg_.header.stamp = stamp_;
-    msg_.header.frame_id = "/";
-    msg_.twist = *msg;
-
-    // Check if this twist has priority.
-    // Note that we have to check all the locks because they might time out
-    // and since we have several topics we must look for the highest one in
-    // all the topic list; so far there's no O(1) solution.
-    if (mux_->hasPriority(this->getName())) {
-      geometry_msgs::msg::TwistStamped::ConstSharedPtr ptr = std::make_shared<geometry_msgs::msg::TwistStamped>(msg_);
-
-      mux_->publishTwist( ptr);
+    /**
+     * @brief hasExpired
+     * @return true if the message has expired; false otherwise.
+     *         If the timeout is set to 0.0, this function always returns
+     *         false
+     */
+    bool hasExpired() const
+    {
+      return (timeout_.seconds() > 0.0) && ((mux_->now().seconds() - stamp_.seconds()) > timeout_.seconds());
     }
-  }
-};
 
-class LockTopicHandle : public TopicHandle_<std_msgs::msg::Bool,std_msgs::msg::Bool>
-{
-private:
-  typedef TopicHandle_<std_msgs::msg::Bool,std_msgs::msg::Bool> base_type;
+    const std::string &getName() const
+    {
+      return name_;
+    }
 
-  // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
-  // rmw_qos_profile_t lock_qos_profile = rmw_qos_profile_sensor_data;
+    const std::string &getTopic() const
+    {
+      return topic_;
+    }
 
-public:
-  typedef typename base_type::priority_type priority_type;
+    const rclcpp::Duration &getTimeout() const
+    {
+      return timeout_;
+    }
 
-  LockTopicHandle(
-    const std::string & name, const std::string & topic, const rclcpp::Duration & timeout,
-    priority_type priority, TwistMux * mux)
-  : base_type(name, topic, timeout, priority, mux)
-  {
-    subscriber_ = mux_->create_subscription<std_msgs::msg::Bool>(
-      topic_, rclcpp::SystemDefaultsQoS(),
-      std::bind(&LockTopicHandle::callback, this, std::placeholders::_1));
-  }
+    /**
+     * @brief getPriority Priority getter
+     * @return Priority
+     */
+    const priority_type &getPriority() const
+    {
+      return priority_;
+    }
+
+    const rclcpp::Time &getStamp() const
+    {
+      return stamp_;
+    }
+
+    const T &getMessage() const
+    {
+      return msg_;
+    }
+
+  protected:
+    std::string name_;
+    std::string topic_;
+    typename rclcpp::Subscription<K>::SharedPtr subscriber_;
+    rclcpp::Duration timeout_;
+    priority_type priority_;
+
+  protected:
+    TwistMux *mux_;
+
+    rclcpp::Time stamp_;
+    T msg_;
+  };
 
   /**
-   * @brief isLocked
-   * @return true if has expired or locked (i.e. bool message data is true)
+   * @brief Type-erased interface for velocity topic handles.
+   *
+   * Both Twist and TwistStamped inputs are normalized to TwistStamped internally.
    */
-  bool isLocked() const
+  class VelocityTopicHandleBase
   {
-    return hasExpired() || getMessage().data;
-  }
+  public:
+    using priority_type = int;
+    virtual ~VelocityTopicHandleBase() = default;
 
-  void callback(const std_msgs::msg::Bool::ConstSharedPtr msg)
+    virtual const std::string &getName() const = 0;
+    virtual const std::string &getTopic() const = 0;
+    virtual const rclcpp::Duration &getTimeout() const = 0;
+    virtual priority_type getPriority() const = 0;
+
+    virtual bool isMasked(priority_type lock_priority) const = 0;
+    virtual bool hasExpired() const = 0;
+
+    virtual const rclcpp::Time &getStamp() const = 0;
+    virtual const geometry_msgs::msg::TwistStamped &getMessage() const = 0;
+  };
+
+  class VelocityTopicHandle : public VelocityTopicHandleBase, public TopicHandle_<geometry_msgs::msg::TwistStamped, geometry_msgs::msg::TwistStamped>
   {
-    stamp_ = mux_->now();
-    msg_ = *msg;
-  }
-};
+  private:
+    typedef TopicHandle_<geometry_msgs::msg::TwistStamped, geometry_msgs::msg::TwistStamped> base_type;
 
-}  // namespace twist_mux
+    // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
+    // rmw_qos_profile_t twist_qos_profile = rmw_qos_profile_sensor_data;
 
-#endif  // TWIST_MUX__TOPIC_HANDLE_HPP_
+  public:
+    typedef typename base_type::priority_type priority_type;
+
+    // VelocityTopicHandleBase
+    const std::string &getName() const override { return base_type::getName(); }
+    const std::string &getTopic() const override { return base_type::getTopic(); }
+    const rclcpp::Duration &getTimeout() const override { return base_type::getTimeout(); }
+    priority_type getPriority() const override { return base_type::getPriority(); }
+    bool hasExpired() const override { return base_type::hasExpired(); }
+    const rclcpp::Time &getStamp() const override { return base_type::getStamp(); }
+    const geometry_msgs::msg::TwistStamped &getMessage() const override { return base_type::getMessage(); }
+
+    bool isMasked(priority_type lock_priority) const override
+    {
+      return hasExpired() || (getPriority() < lock_priority);
+    }
+
+    VelocityTopicHandle(
+        const std::string &name, const std::string &topic, const rclcpp::Duration &timeout,
+        priority_type priority, TwistMux *mux)
+        : base_type(name, topic, timeout, priority, mux)
+    {
+
+      subscriber_ = mux_->create_subscription<geometry_msgs::msg::TwistStamped>(
+          topic_, rclcpp::SystemDefaultsQoS(),
+          std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
+
+      // subscriber_ = nh_.create_subscription<geometry_msgs::msg::Twist>(
+      //    topic_, twist_qos_profile,
+      //  std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
+    }
+
+    // NOTE: isMasked() implemented above as part of VelocityTopicHandleBase.
+
+    void callback(const geometry_msgs::msg::TwistStamped::ConstSharedPtr msg)
+    {
+      // stamp_ = mux_->now();
+      stamp_ = msg->header.stamp;
+      msg_ = *msg;
+
+      // Check if this twist has priority.
+      // Note that we have to check all the locks because they might time out
+      // and since we have several topics we must look for the highest one in
+      // all the topic list; so far there's no O(1) solution.
+      if (mux_->hasPriority(this->getName() /**this*/))
+      {
+        mux_->publishTwist(msg);
+      }
+    }
+  };
+
+  class VelocityUnstampedTopicHandle : public VelocityTopicHandleBase, public TopicHandle_<geometry_msgs::msg::TwistStamped, geometry_msgs::msg::Twist>
+  {
+  private:
+    typedef TopicHandle_<geometry_msgs::msg::TwistStamped, geometry_msgs::msg::Twist> base_type;
+    std::string frame_id_;
+
+    // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
+    // rmw_qos_profile_t twist_qos_profile = rmw_qos_profile_sensor_data;
+
+  public:
+    typedef typename base_type::priority_type priority_type;
+
+    // VelocityTopicHandleBase
+    const std::string &getName() const override { return base_type::getName(); }
+    const std::string &getTopic() const override { return base_type::getTopic(); }
+    const rclcpp::Duration &getTimeout() const override { return base_type::getTimeout(); }
+    priority_type getPriority() const override { return base_type::getPriority(); }
+    bool hasExpired() const override { return base_type::hasExpired(); }
+    const rclcpp::Time &getStamp() const override { return base_type::getStamp(); }
+    const geometry_msgs::msg::TwistStamped &getMessage() const override { return base_type::getMessage(); }
+
+    bool isMasked(priority_type lock_priority) const override
+    {
+      return hasExpired() || (getPriority() < lock_priority);
+    }
+
+    VelocityUnstampedTopicHandle(
+        const std::string &name, const std::string &topic, const rclcpp::Duration &timeout,
+        priority_type priority, const std::string &frame_id, TwistMux *mux)
+        : base_type(name, topic, timeout, priority, mux), frame_id_(frame_id)
+    {
+
+      subscriber_ = mux_->create_subscription<geometry_msgs::msg::Twist>(
+          topic_, rclcpp::SystemDefaultsQoS(),
+          std::bind(&VelocityUnstampedTopicHandle::callback, this, std::placeholders::_1));
+
+      // subscriber_ = nh_.create_subscription<geometry_msgs::msg::Twist>(
+      //    topic_, twist_qos_profile,
+      //  std::bind(&VelocityTopicHandle::callback, this, std::placeholders::_1));
+    }
+
+    // NOTE: isMasked() implemented above as part of VelocityTopicHandleBase.
+
+    void callback(const geometry_msgs::msg::Twist::ConstSharedPtr msg)
+    {
+      stamp_ = mux_->now();
+      // stamp_ = msg->header.stamp;
+      msg_.header.stamp = stamp_;
+      msg_.header.frame_id = frame_id_;
+      msg_.twist = *msg;
+
+      // Check if this twist has priority.
+      // Note that we have to check all the locks because they might time out
+      // and since we have several topics we must look for the highest one in
+      // all the topic list; so far there's no O(1) solution.
+      if (mux_->hasPriority(this->getName()))
+      {
+        geometry_msgs::msg::TwistStamped::ConstSharedPtr ptr = std::make_shared<geometry_msgs::msg::TwistStamped>(msg_);
+
+        mux_->publishTwist(ptr);
+      }
+    }
+  };
+
+  class LockTopicHandle : public TopicHandle_<std_msgs::msg::Bool, std_msgs::msg::Bool>
+  {
+  private:
+    typedef TopicHandle_<std_msgs::msg::Bool, std_msgs::msg::Bool> base_type;
+
+    // https://index.ros.org/doc/ros2/About-Quality-of-Service-Settings
+    // rmw_qos_profile_t lock_qos_profile = rmw_qos_profile_sensor_data;
+
+  public:
+    typedef typename base_type::priority_type priority_type;
+
+    LockTopicHandle(
+        const std::string &name, const std::string &topic, const rclcpp::Duration &timeout,
+        priority_type priority, TwistMux *mux)
+        : base_type(name, topic, timeout, priority, mux)
+    {
+      subscriber_ = mux_->create_subscription<std_msgs::msg::Bool>(
+          topic_, rclcpp::SystemDefaultsQoS(),
+          std::bind(&LockTopicHandle::callback, this, std::placeholders::_1));
+    }
+
+    /**
+     * @brief isLocked
+     * @return true if has expired or locked (i.e. bool message data is true)
+     */
+    bool isLocked() const
+    {
+      return hasExpired() || getMessage().data;
+    }
+
+    void callback(const std_msgs::msg::Bool::ConstSharedPtr msg)
+    {
+      stamp_ = mux_->now();
+      msg_ = *msg;
+    }
+  };
+
+} // namespace twist_mux
+
+#endif // TWIST_MUX__TOPIC_HANDLE_HPP_

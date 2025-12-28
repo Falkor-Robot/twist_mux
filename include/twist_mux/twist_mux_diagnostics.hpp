@@ -43,37 +43,37 @@
 
 namespace twist_mux
 {
-class TwistMuxDiagnostics
-{
-public:
-  typedef TwistMuxDiagnosticsStatus status_type;
-
-  static constexpr double MAIN_LOOP_TIME_MIN = 0.2;   // [s]
-  static constexpr double READING_AGE_MIN = 3.0;     // [s]
-
-  explicit TwistMuxDiagnostics(TwistMux * mux);
-  virtual ~TwistMuxDiagnostics() = default;
-
-  void diagnostics(diagnostic_updater::DiagnosticStatusWrapper & stat);
-
-  void update();
-
-  void updateStatus(const status_type::ConstPtr & status);
-
-private:
-  /**
-   * @brief Levels
-   */
-  enum
+  class TwistMuxDiagnostics
   {
-    OK = diagnostic_msgs::msg::DiagnosticStatus::OK,
-    WARN = diagnostic_msgs::msg::DiagnosticStatus::WARN,
-    ERROR = diagnostic_msgs::msg::DiagnosticStatus::ERROR
+  public:
+    typedef TwistMuxDiagnosticsStatus status_type;
+
+    static constexpr double MAIN_LOOP_TIME_MIN = 0.2; // [s]
+    static constexpr double READING_AGE_MIN = 3.0;    // [s]
+
+    explicit TwistMuxDiagnostics(TwistMux *mux);
+    virtual ~TwistMuxDiagnostics() = default;
+
+    void diagnostics(diagnostic_updater::DiagnosticStatusWrapper &stat);
+
+    void update();
+
+    void updateStatus(const status_type::ConstPtr &status);
+
+  private:
+    /**
+     * @brief Levels
+     */
+    enum
+    {
+      OK = diagnostic_msgs::msg::DiagnosticStatus::OK,
+      WARN = diagnostic_msgs::msg::DiagnosticStatus::WARN,
+      ERROR = diagnostic_msgs::msg::DiagnosticStatus::ERROR
+    };
+
+    std::shared_ptr<diagnostic_updater::Updater> diagnostic_;
+    std::shared_ptr<status_type> status_;
   };
+} // namespace twist_mux
 
-  std::shared_ptr<diagnostic_updater::Updater> diagnostic_;
-  std::shared_ptr<status_type> status_;
-};
-}  // namespace twist_mux
-
-#endif  // TWIST_MUX__TWIST_MUX_DIAGNOSTICS_HPP_
+#endif // TWIST_MUX__TWIST_MUX_DIAGNOSTICS_HPP_
